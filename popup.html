@@ -78,6 +78,11 @@
       -webkit-font-smoothing: antialiased;
     }
 
+    @media (max-width: 420px) {
+      body { width: auto; min-height: 0; max-height: none; }
+      .wrap { max-width: none; }
+    }
+
     .wrap {
       max-width: 340px;
       margin: 0 auto;
@@ -623,6 +628,8 @@
   </div>
 
 </div>
+<script src="compat.js"></script>
+<script src="host-permission.js"></script>
 <script type="module" src="popup.js"></script>
 </body>
 </html>

@@ -20,6 +20,8 @@ EXTENSION_FILES = [
     "proxy-provider.js",
     "protocol.js",
     "service-worker.js",
+    "compat.js",
+    "host-permission.js",
     "content.js",
     "prehook.js",
     "popup.html",
@@ -38,6 +40,7 @@ EXTENSION_FILES = [
 ]
 
 SOURCE_FILES = EXTENSION_FILES + [
+    "manifest.firefox.json",
     ".gitignore",
     "README.md",
     "LICENSE",
@@ -47,6 +50,7 @@ SOURCE_FILES = EXTENSION_FILES + [
     "build.sh",
     "test-proxy-provider.js",
     "test-health-check.js",
+    "test-redirect.js",
     ".github/workflows/build.yml",
     ".github/workflows/publish.yml"
 ]
@@ -148,6 +152,23 @@ def validate_extension():
         except Exception as e:
             errors.append(f"Failed to parse messages.json: {e}")
 
+    # 5b. Firefox manifest check
+    try:
+        with open("manifest.firefox.json", "r", encoding="utf-8") as f:
+            ffm = json.load(f)
+        gecko = ffm.get("browser_specific_settings", {}).get("gecko", {})
+        if not gecko.get("id"):
+            errors.append("manifest.firefox.json: browser_specific_settings.gecko.id is required")
+        if "service_worker" in ffm.get("background", {}):
+            errors.append("manifest.firefox.json: background.service_worker is not supported by Firefox")
+        for f in ffm.get("background", {}).get("scripts", []):
+            if not os.path.exists(f):
+                errors.append(f"manifest.firefox.json: background script missing: {f}")
+        if ffm.get("version") != manifest.get("version"):
+            errors.append("manifest.firefox.json version does not match manifest.json")
+    except Exception as e:
+        errors.append(f"Failed to validate manifest.firefox.json: {e}")
+
     # 6. Orphaned files check (e.g., .DS_Store, .git)
     extension_files_norm = [os.path.normpath(f) for f in EXTENSION_FILES]
     source_files_norm = [os.path.normpath(f) for f in SOURCE_FILES]
@@ -171,13 +192,15 @@ def validate_extension():
     success = len(errors) == 0
     return success, errors, warnings
 
-def build_zip(filename, file_list):
+def build_zip(filename, file_list, rename=None):
+    # rename: {source_path: path_inside_zip}, e.g. manifest.firefox.json -> manifest.json
+    rename = rename or {}
     # Sort file list for entry order determinism
     sorted_files = sorted(file_list)
     with zipfile.ZipFile(filename, "w", zipfile.ZIP_DEFLATED) as z:
         for file in sorted_files:
             # Set fixed timestamps for deterministic output
-            z_info = zipfile.ZipInfo(file)
+            z_info = zipfile.ZipInfo(rename.get(file, file))
             z_info.date_time = FIXED_DATETIME
             z_info.external_attr = 0o644 << 16  # standard file permissions
             
@@ -245,6 +268,18 @@ def main():
         print(f"[ERROR] Packaging failed: {e}")
         sys.exit(1)
 
+    # Build Firefox zip (same files; manifest.firefox.json is stored as manifest.json)
+    firefox_zip_name = f"bandwidth-guardian-{version}-firefox.zip"
+    ff_files = [f for f in EXTENSION_FILES if f not in ("manifest.json", "prehook.js")] + ["manifest.firefox.json"]
+    try:
+        if os.path.exists(firefox_zip_name):
+            os.remove(firefox_zip_name)
+        build_zip(firefox_zip_name, ff_files, rename={"manifest.firefox.json": "manifest.json"})
+        print("[SUCCESS] Firefox ZIP generated successfully.")
+    except Exception as e:
+        print(f"[ERROR] Firefox packaging failed: {e}")
+        sys.exit(1)
+
     # Build source zip
     try:
         if os.path.exists(source_zip_name):
@@ -260,6 +295,8 @@ def main():
     print(f"Release ZIP:   {release_zip_name}")
     print(f"Size:          {os.path.getsize(release_zip_name)} bytes")
     print(f"SHA-256 Hash:  {get_sha256(release_zip_name)}")
+    print(f"Firefox ZIP:   {firefox_zip_name}")
+    print(f"SHA-256 Hash:  {get_sha256(firefox_zip_name)}")
     print(f"Source ZIP:    {source_zip_name}")
     print(f"Size:          {os.path.getsize(source_zip_name)} bytes")
     print(f"SHA-256 Hash:  {get_sha256(source_zip_name)}")

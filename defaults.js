@@ -7,11 +7,12 @@
 //   compressionLevel: 40 → quality: 40
 
 export const DEFAULTS = {
-  enabled:        true,
-  proxyBase:      "",
-  quality:        40,    // matches original compressionLevel default
-  grayscale:      true,  // matches original convertBw: true — grayscale ON by default
-  maxWidth:       1920,  // 0 = no limit; MV3-specific addition
-  excludeDomains: "google.com gstatic.com",
+  enabled:         true,
+  proxyBase:       "",
+  quality:         40,    // matches original compressionLevel default
+  grayscale:       true,  // matches original convertBw: true — grayscale ON by default
+  maxWidth:        1920,  // 0 = no limit; MV3-specific addition
+  excludeDomains:  "google.com gstatic.com",
   isWebpSupported: false, // detected at install/startup; used to decide jpeg= param
+  networkRedirect: false, // set by service-worker.js on Firefox
 };

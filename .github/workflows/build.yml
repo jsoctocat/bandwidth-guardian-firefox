@@ -29,6 +29,7 @@ jobs:
         run: |
           node test-health-check.js
           node test-proxy-provider.js
+          node test-redirect.js
 
       - name: Deterministic Build Pipeline
         run: |

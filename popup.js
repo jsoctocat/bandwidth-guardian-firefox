@@ -232,7 +232,7 @@ settingsBtn.addEventListener("click", () => {
 
 chrome.storage.onChanged.addListener((changes, area) => {
   if (area !== "local") return;
-  chrome.storage.local.get(DEFAULTS, applyUI);
+  chrome.storage.local.get(DEFAULTS).then(applyUI);
   if ("stats" in changes) {
     loadStats();
   }

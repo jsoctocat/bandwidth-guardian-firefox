@@ -27,7 +27,8 @@
     grayscale:       true,
     maxWidth:        1920,
     excludeDomains:  "google.com gstatic.com",
-    isWebpSupported: false
+    isWebpSupported: false,
+    networkRedirect: false   // set by the service worker on Firefox: images are redirected at network level
   };
 
   const LAZY_ATTRS = [
@@ -54,6 +55,16 @@
   let opts = null;
   let excludedSet = null;
   const done = new WeakSet();
+
+  const IS_FIREFOX = (() => {
+    try {
+      return chrome.runtime.getURL("").startsWith("moz-extension:");
+    } catch {
+      return false;
+    }
+  })();
+
+  const useNetworkRedirect = () => Boolean(IS_FIREFOX || opts?.networkRedirect);
 
   const safeURL = u => { try { return new URL(u); } catch { return null; } };
   const isHttp  = u => /^https?:\/\//i.test(u);
@@ -146,6 +157,7 @@
   function rewriteImg(el) {
     if (!el || done.has(el)) return;
     if (!opts?.proxyBase || !opts?.enabled) return;
+    if (useNetworkRedirect()) return; // service worker redirects the request itself
 
     let rewrote = false;
 
@@ -180,6 +192,7 @@
   function rewriteLazy(el) {
     if (!el || done.has(el)) return;
     if (!opts?.proxyBase || !opts?.enabled) return;
+    if (useNetworkRedirect()) return; // service worker redirects the request itself
 
     let rewrote = false;
 
@@ -211,6 +224,7 @@
   function rewriteBg(el) {
     if (!el || done.has(el)) return;
     if (!opts?.proxyBase || !opts?.enabled) return;
+    if (useNetworkRedirect()) return; // service worker redirects the request itself
     const bg = el.style?.backgroundImage;
     if (!bg || !bg.startsWith("url(")) return;
     const raw = bg.slice(4, -1).replace(/['"]/g, "").trim();
@@ -221,7 +235,7 @@
 
   // ── Full-page scan with batching ──────────────────────────────────────────
   async function rewriteAll() {
-    if (!opts?.enabled || !opts?.proxyBase) return;
+    if (!opts?.enabled || !opts?.proxyBase || useNetworkRedirect()) return;
 
     const imgs = Array.from(document.querySelectorAll("img, picture source"));
     await batchProcess(imgs, rewriteImg);
@@ -237,6 +251,7 @@
 
   // ── MutationObserver ───────────────────────────────────────────────────────
   const mo = new MutationObserver(mutations => {
+    if (useNetworkRedirect()) return;
     for (const m of mutations) {
       if (m.type === "childList") {
         m.addedNodes.forEach(n => {
@@ -305,10 +320,27 @@
     try {
       const root = document.documentElement;
       if (root) root.dataset.bwgConfig = JSON.stringify(config);
-      window.dispatchEvent(new CustomEvent("__bwg_config_ready__", { detail: config }));
-      window.dispatchEvent(new CustomEvent("__bwg_config_update__", { detail: config }));
+      // Firefox blocks the page world from reading object-valued `detail` created in
+      // the content-script world (Xray wrappers), so send a JSON string instead.
+      const payload = JSON.stringify(config);
+      window.dispatchEvent(new CustomEvent("__bwg_config_ready__", { detail: payload }));
+      window.dispatchEvent(new CustomEvent("__bwg_config_update__", { detail: payload }));
     } catch {}
   }
+
+  // ── Fallback requested by the service worker (Firefox network-redirect mode) ──
+  // The proxy request for `url` failed; reload any <img> using it, directly this time.
+  chrome.runtime.onMessage.addListener(msg => {
+    if (msg?.type !== "bwg-fallback" || !msg.url) return;
+    const setSrc = Object.getOwnPropertyDescriptor(HTMLImageElement.prototype, "src")?.set;
+    document.querySelectorAll("img").forEach(img => {
+      if (img.currentSrc !== msg.url && img.src !== msg.url) return;
+      const ss = img.getAttribute("srcset");
+      if (ss) img.setAttribute("srcset", ss);
+      const s = img.getAttribute("src");
+      if (s !== null && setSrc) setSrc.call(img, s);
+    });
+  });
 
   // ── Load settings then process page ───────────────────────────────────────
   chrome.storage.local.get(DEFAULTS, loaded => {

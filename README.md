@@ -2,7 +2,7 @@
 
 > A Manifest V3 replacement for **Bandwidth Hero** — save mobile data by compressing images through a self-hosted proxy before they load.
 
-[![Version](https://img.shields.io/badge/version-0.9.4-0891b2?style=flat-square)](https://github.com/himshim/bandwidth-guardian/releases)
+[![Version](https://img.shields.io/badge/version-0.9.9-0891b2?style=flat-square)](https://github.com/himshim/bandwidth-guardian/releases)
 [![MV3](https://img.shields.io/badge/Manifest-V3-22c55e?style=flat-square)](https://developer.chrome.com/docs/extensions/mv3/intro/)
 [![License](https://img.shields.io/badge/license-MIT-1a3e99?style=flat-square)](LICENSE)
 
@@ -50,7 +50,7 @@ It works on **Chrome**, **Kiwi Browser**, **Cromite**, and any Chromium-based br
 ### Option A — Download the release ZIP (easiest)
 
 1. Go to the [Releases page](https://github.com/himshim/bandwidth-guardian/releases)
-2. Download `bandwidth-guardian-0.9.4.zip`
+2. Download `bandwidth-guardian-0.9.9.zip`
 3. Unzip it to a **permanent folder** on your machine (do not delete it after installing)
 4. Open `chrome://extensions` in Chrome (or `kiwi://extensions` on Kiwi Browser)
 5. Enable **Developer mode** using the toggle in the top-right corner
@@ -106,7 +106,7 @@ The build script produces a **deterministic ZIP** — identical output on any ma
 
 ```bash
 python build.py
-# outputs: bandwidth-guardian-0.9.4.zip    (release)
+# outputs: bandwidth-guardian-0.9.9.zip    (release)
 #          bandwidth-guardian-source.zip  (full source archive)
 ```
 
@@ -123,7 +123,7 @@ node test-proxy-provider.js   # proxy URL / compression logic
 
 Releases can be generated and published automatically using GitHub Actions:
 - **Manual Trigger**: Navigate to **Actions** → **Publish Release** → click **Run workflow**. It runs the tests, executes `build.py`, generates SHA-256 hashes, and publishes the tagged GitHub release with the attached release and source archives.
-- **Tag Trigger**: Pushing any tag matching `v*` (e.g. `git tag v0.9.4 && git push origin v0.9.4`) automatically triggers a verified release build.
+- **Tag Trigger**: Pushing any tag matching `v*` (e.g. `git tag v0.9.9 && git push origin v0.9.9`) automatically triggers a verified release build.
 
 ---
 
@@ -171,3 +171,18 @@ Bandwidth Guardian is inspired by **[Bandwidth Hero](https://github.com/ayastreb
 ## License
 
 MIT — see [LICENSE](LICENSE)
+
+### Firefox (desktop and Android)
+
+Requires Firefox 140 or newer on desktop and Firefox 142 or newer on Android. The Firefox build uses `manifest.firefox.json` (event-page background script instead of a service worker, Gecko ID, Android support).
+
+```bash
+bash build.sh --firefox     # or: python build.py  (builds both zips)
+# outputs: bandwidth-guardian-<version>-firefox.zip
+```
+
+- **Desktop, temporary:** `about:debugging` → This Firefox → Load Temporary Add-on → pick `manifest.firefox.json` (or the zip).
+- **Android, testing:** `web-ext run --target=firefox-android --android-device <id> --source-dir <dir with manifest.firefox.json copied to manifest.json>`.
+- **Image loading:** on Firefox, images are redirected to the proxy at the network level (a blocking `webRequest` listener), so the original is never downloaded. If the proxy fails, the image is reloaded directly. `prehook.js` is not used on Firefox.
+- **Permissions:** Firefox lets users revoke site access. If images aren't being compressed, open the popup or settings page and tap **Allow access to all sites**.
+- **Android limits:** the right-click "toggle exclusion" menu isn't available on Android; use the popup's **Exclude this site** button.

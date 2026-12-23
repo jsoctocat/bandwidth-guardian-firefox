@@ -44,6 +44,7 @@ jobs:
         run: |
           node test-health-check.js
           node test-proxy-provider.js
+          node test-redirect.js
 
       - name: Extract Version
         id: meta
@@ -106,6 +107,7 @@ jobs:
           prerelease: ${{ github.event.inputs.prerelease || false }}
           files: |
             bandwidth-guardian-${{ steps.meta.outputs.version }}.zip
+            bandwidth-guardian-${{ steps.meta.outputs.version }}-firefox.zip
             bandwidth-guardian-source.zip
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

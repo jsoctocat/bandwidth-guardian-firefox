@@ -9,13 +9,26 @@
 #
 # Usage:
 #   bash build.sh           # builds bandwidth-guardian-<version>.zip
+#   bash build.sh --firefox # builds bandwidth-guardian-<version>-firefox.zip
 #   bash build.sh --out dir # write zip to a specific directory
 
 set -euo pipefail
 
 VERSION=$(python3 -c "import json,sys; print(json.load(open('manifest.json'))['version'])")
-OUTDIR="${2:-$(pwd)}"
-ZIPFILE="$OUTDIR/bandwidth-guardian-$VERSION.zip"
+TARGET=chrome
+OUTDIR="$(pwd)"
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --firefox) TARGET=firefox ;;
+    --out)     OUTDIR="$2"; shift ;;
+  esac
+  shift
+done
+if [ "$TARGET" = firefox ]; then
+  ZIPFILE="$OUTDIR/bandwidth-guardian-$VERSION-firefox.zip"
+else
+  ZIPFILE="$OUTDIR/bandwidth-guardian-$VERSION.zip"
+fi
 
 # Fixed epoch makes the build reproducible regardless of when it runs.
 # Update this only when you intentionally want a different timestamp embedded.
@@ -32,6 +45,8 @@ INCLUDE=(
   proxy-provider.js
   protocol.js
   service-worker.js
+  compat.js
+  host-permission.js
   content.js
   prehook.js
   popup.html
@@ -53,6 +68,12 @@ for item in "${INCLUDE[@]}"; do
     echo "WARNING: $item not found, skipping"
   fi
 done
+
+# Firefox build: ship the Firefox manifest as manifest.json
+if [ "$TARGET" = firefox ]; then
+  cp manifest.firefox.json "$STAGING/manifest.json"
+  rm -f "$STAGING/prehook.js"   # not used on Firefox (network-level redirect)
+fi
 
 # Apply fixed timestamps to every file recursively
 find "$STAGING" -exec touch -d "@$SOURCE_DATE_EPOCH" {} +

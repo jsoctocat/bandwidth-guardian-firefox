@@ -1,21 +1,15 @@
 // Bandwidth Guardian — service worker
 //
-// ══ WHY DNR RULE 1 (image redirect) WAS REMOVED ══════════════════════════════
+// ══ IMAGE REDIRECTION & CSP HANDLING ══════════════════════════════════════════
 //
-//  Chrome's DNR regexSubstitution inserts the captured URL RAW — there is no
-//  way to call encodeURIComponent on it. So for any image URL that contains
-//  query parameters the substitution produces a malformed proxy URL:
+//  Chrome's DNR regexSubstitution inserts captured URLs raw without calling
+//  encodeURIComponent, which breaks image URLs containing query parameters
+//  (e.g. ?auto=webp&width=1092).
 //
-//    Original URL:  https://tvguide.com/img/photo.jpg?auto=webp&width=1092
-//    DNR produces:  https://proxy.com?url=https://tvguide.com/img/photo.jpg?auto=webp&width=1092&jpeg=1
-//                                                                            ^^^^ starts a NEW query param
-//
-//  The proxy receives url= truncated at the first unencoded &, so it fetches
-//  the wrong URL. This causes silent failures on sites like tvguide.com where
-//  every image URL has query params.
-//
-//  Fix: image src rewriting is done cooperatively in content scripts (content.js
-//  and prehook.js) which CAN call encodeURIComponent.
+//  - Chrome keeps cooperative DOM rewriting in content.js.
+//  - Firefox MV3 supports blocking webRequest, so image requests are redirected
+//    at the network layer here with proper URL encoding before leaving the
+//    browser, while content.js stands down synchronously on moz-extension:.
 //
 //  DNR Rule 2 (CSP header stripping) is kept and scoped strictly to active proxy
 //  sessions (never stripped globally when proxy is unconfigured or domain excluded).
@@ -32,6 +26,7 @@ const DEFAULTS = {
   maxWidth:        1920,
   excludeDomains:  "google.com gstatic.com",
   isWebpSupported: false,
+  networkRedirect: false,
 };
 
 const RULE_ID_REDIRECT = 1;  // legacy — removed, never re-added
@@ -143,17 +138,17 @@ async function updateIcon() {
 }
 
 // ── Context Menu (Created strictly onInstalled) ───────────────────────────────
-function setupContextMenu() {
+async function setupContextMenu() {
+  // Not available on Firefox for Android.
   if (!chrome.contextMenus) return;
-  chrome.contextMenus.removeAll(() => {
+  try {
+    await chrome.contextMenus.removeAll();
     chrome.contextMenus.create({
       id: "toggle-domain-exclude",
       title: "Toggle proxy exclusion for this site",
       contexts: ["page", "action"]
-    }, () => {
-      if (chrome.runtime.lastError) {}
     });
-  });
+  } catch {}
 }
 
 // ── Lifecycle ─────────────────────────────────────────────────────────────────
@@ -167,6 +162,7 @@ chrome.runtime.onInstalled.addListener(async () => {
     toInit.stats = { filesProcessed: 0, bytesProcessed: 0, bytesSaved: 0 };
   }
   toInit.isWebpSupported = await checkWebpSupport();
+  toInit.networkRedirect = networkRedirectActive;
   if (Object.keys(toInit).length > 0) {
     await chrome.storage.local.set(toInit);
   }
@@ -177,6 +173,7 @@ chrome.runtime.onInstalled.addListener(async () => {
 });
 
 chrome.runtime.onStartup.addListener(async () => {
+  await chrome.storage.local.set({ networkRedirect: networkRedirectActive }).catch(() => {});
   refreshRules();
   await updateIcon();
 });
@@ -232,30 +229,230 @@ chrome.contextMenus?.onClicked.addListener(async (info, tab) => {
 });
 
 // ── Stats via webRequest response headers ─────────────────────────────────────
-function getHeaderInt(headers, name) {
+function getHeaderInt(headers, ...names) {
   if (!Array.isArray(headers)) return false;
-  const h = headers.find(h => h.name.toLowerCase() === name.toLowerCase());
-  if (!h) return false;
-  const n = parseInt(h.value, 10);
-  return isNaN(n) ? false : n;
+  for (const name of names) {
+    const h = headers.find(h => h.name.toLowerCase() === name.toLowerCase());
+    if (!h) continue;
+    const n = parseInt(h.value, 10);
+    if (!isNaN(n)) return n;
+  }
+  return false;
 }
 
 if (chrome.webRequest && !chrome.webRequest.onCompleted.hasListener(onProxyCompleted)) {
   chrome.webRequest.onCompleted.addListener(
     onProxyCompleted,
-    { urls: ["<all_urls>"], types: ["image"] },
+    { urls: ["<all_urls>"], types: ["image", "imageset", "other"] },
     ["responseHeaders"]
   );
 }
 
-function onProxyCompleted({ responseHeaders, fromCache }) {
+function onProxyCompleted(details) {
+  const { responseHeaders, fromCache, statusCode } = details;
+  forgetRequest(details.requestId);
+  // Proxy-side failures that the browser itself might not hit when loading the image
+  // directly: timeouts (408), rate limits (429), hotlink-protected origins (403),
+  // wrong content-type (415) and server errors (5xx). Plain 404/410 are not retried.
+  if (
+    networkRedirectActive &&
+    (statusCode === 403 || statusCode === 408 || statusCode === 415 ||
+     statusCode === 429 || statusCode >= 500)
+  ) {
+    handleProxyImageFailure(details);
+    return;
+  }
   if (fromCache) return;
-  const bytesSaved    = getHeaderInt(responseHeaders, "x-bytes-saved");
-  const bytesOriginal = getHeaderInt(responseHeaders, "x-original-size");
+  const bytesSaved    = getHeaderInt(responseHeaders, "x-bytes-saved", "x-bh-bytes-saved");
+  const bytesOriginal = getHeaderInt(responseHeaders, "x-original-size", "x-bh-original-size");
   if (bytesSaved === false || bytesOriginal === false) return;
 
   recordProxyMetric(bytesOriginal, bytesSaved);
 }
+
+// ══ Firefox: network-level image redirect ════════════════════════════════════
+//  Content scripts can only swap an <img> src AFTER the browser has already
+//  started downloading the original, so every parser-inserted image loaded
+//  twice (original + proxy). Firefox MV3 still allows blocking webRequest, and
+//  JavaScript can encodeURIComponent the original URL (the thing DNR cannot do),
+//  so on Firefox we redirect image requests to the proxy before they leave the
+//  browser. Chrome keeps the cooperative content-script approach above.
+//  The flag `networkRedirect` in storage tells content.js to stand down.
+
+const TRACKING_PATTERNS = [
+  /pagead/i,
+  /(pixel|cleardot)\.*\.(gif|jpg|jpeg)/i,
+  /google\.([a-z.]+)\/(ads|generate_204|.*\/log204)+/i,
+  /google-analytics\.([a-z.]+)\/(r|collect)+/i,
+  /youtube\.([a-z.]+)\/(api|ptracking|player_204|live_204)+/i,
+  /doubleclick\.([a-z.]+)\/(pcs|pixel|r)+/i,
+  /googlesyndication\.([a-z.]+)\/ddm/i,
+  /pixel\.facebook\.([a-z.]+)/i,
+  /facebook\.([a-z.]+)\/(impression\.php|tr)+/i,
+  /ad\.bitmedia\.io/i,
+  /yahoo\.([a-z.]+)\/pixel/i,
+  /criteo\.net\/img/i,
+  /ad\.doubleclick\.net/i
+];
+
+let networkRedirectActive = false;
+let cachedOpts = null;
+const optsReady = chrome.storage.local.get(DEFAULTS)
+  .then(o => (cachedOpts = o))
+  .catch(() => (cachedOpts = { ...DEFAULTS }));
+
+chrome.storage.onChanged.addListener((changes, area) => {
+  if (area !== "local" || !cachedOpts) return;
+  for (const [k, c] of Object.entries(changes)) {
+    cachedOpts[k] = c.newValue === undefined ? DEFAULTS[k] : c.newValue;
+  }
+});
+
+// requestId -> timestamp. Firefox keeps the same requestId across redirect hops,
+// so this stops a proxy that 302s back to the original from looping forever.
+const redirectedRequests = new Map();
+function rememberRequest(id) {
+  redirectedRequests.set(id, Date.now());
+  if (redirectedRequests.size > 2000) {
+    redirectedRequests.delete(redirectedRequests.keys().next().value);
+  }
+}
+function forgetRequest(id) { redirectedRequests.delete(id); }
+
+// Original URLs whose proxy request failed: load them directly from now on.
+const bypassUrls = new Set();
+function addBypass(url) {
+  bypassUrls.add(url);
+  if (bypassUrls.size > 1000) bypassUrls.delete(bypassUrls.values().next().value);
+}
+
+function safeUrl(u) { try { return new URL(u); } catch { return null; } }
+
+function hostExcluded(host, excluded) {
+  const h = String(host || "").toLowerCase();
+  return !!h && excluded.some(d => h === d || h.endsWith("." + d));
+}
+
+function buildProxyUrl(opts, orig) {
+  const base = String(opts.proxyBase || "").trim();
+  const sep  = base.includes("?") ? "&" : "?";
+  const parts = [
+    "url="     + encodeURIComponent(orig),
+    "jpeg="    + (opts.isWebpSupported ? "0" : "1"),
+    "bw="      + (opts.grayscale ? "1" : "0"),
+    "quality=" + (opts.quality ?? 40),
+  ];
+  if (opts.maxWidth) parts.push("max_width=" + opts.maxWidth);
+  return base + sep + parts.join("&");
+}
+
+function shouldRedirectImage(details, opts) {
+  if (!opts?.enabled || !String(opts.proxyBase || "").trim()) return false;
+  if (details.tabId < 0) return false;                      // extension / background requests
+
+  const u = safeUrl(details.url);
+  if (!u || !/^https?:$/.test(u.protocol)) return false;
+
+  const path = u.pathname.toLowerCase();
+  if (details.type === "other" && !/\.(jpe?g|png|gif|webp|avif|bmp)$/i.test(path)) {
+    return false;
+  }
+
+  // Only images used by web pages: http(s) documents plus their about:blank / srcdoc
+  // frames (floating banners and widgets are often built that way). Never extension
+  // pages or browser UI.
+  const docRaw = details.documentUrl || details.originUrl || "";
+  const doc = safeUrl(docRaw);
+  if (doc && !/^(https?:|about:(blank|srcdoc))$/.test(doc.protocol === "about:" ? docRaw : doc.protocol)) return false;
+  const docHost = doc && /^https?:$/.test(doc.protocol) ? doc.hostname : "";
+
+  const proxyHost = safeUrl(opts.proxyBase)?.hostname?.toLowerCase();
+  if (proxyHost && u.hostname.toLowerCase() === proxyHost) return false;
+
+  const excluded = parseDomains(opts.excludeDomains);
+  if (hostExcluded(u.hostname, excluded) || hostExcluded(docHost, excluded)) return false;
+
+  if (path.endsWith(".ico") || path.endsWith(".svg")) return false;
+  if (details.url.toLowerCase().includes("favicon")) return false;
+  if (TRACKING_PATTERNS.some(p => p.test(details.url))) return false;
+  return true;
+}
+
+async function onBeforeImageRequest(details) {
+  try {
+    if (redirectedRequests.has(details.requestId)) return {};
+    const opts = cachedOpts || await optsReady;
+    if (!shouldRedirectImage(details, opts)) return {};
+    if (bypassUrls.has(details.url)) return {};
+    rememberRequest(details.requestId);
+    return { redirectUrl: buildProxyUrl(opts, details.url) };
+  } catch {
+    return {};
+  }
+}
+
+// Proxy answered with an error or the connection failed: remember the original and
+// ask the page's content script to reload that <img> directly.
+async function handleProxyImageFailure(details) {
+  try {
+    const opts = cachedOpts || await optsReady;
+    const base = safeUrl(opts?.proxyBase);
+    const failed = safeUrl(details.url);
+    if (!base || !failed || failed.hostname.toLowerCase() !== base.hostname.toLowerCase()) return;
+    const orig = failed.searchParams.get("url");
+    if (!orig) return;
+    addBypass(orig);
+    if (details.tabId >= 0) {
+      chrome.tabs.sendMessage(details.tabId, { type: "bwg-fallback", url: orig },
+        { frameId: details.frameId }).catch(() => {});
+    }
+  } catch {}
+}
+
+// Proxy answered with an error status: send this same request on to the original,
+// before Firefox can block the text/plain error body. Works for <img>, srcset and
+// CSS backgrounds alike, with no content-script reload.
+function onProxyHeaders(details) {
+  const code = details.statusCode;
+  if (!(code === 403 || code === 408 || code === 415 || code === 429 || code >= 500)) return {};
+  const base = safeUrl(cachedOpts?.proxyBase);
+  const failed = safeUrl(details.url);
+  if (!base || !failed || failed.hostname.toLowerCase() !== base.hostname.toLowerCase()) return {};
+  const orig = failed.searchParams.get("url");
+  if (!orig || !/^https?:$/.test(safeUrl(orig)?.protocol)) return {};
+  addBypass(orig);
+  rememberRequest(details.requestId);
+  return { redirectUrl: orig };
+}
+
+function onImageRequestError(details) {
+  forgetRequest(details.requestId);
+  if (details.error === "NS_BINDING_ABORTED") return;  // navigation / element removed, not a proxy fault
+  handleProxyImageFailure(details);
+}
+
+try {
+  if (typeof browser !== "undefined" && chrome.webRequest?.onBeforeRequest) {
+    chrome.webRequest.onBeforeRequest.addListener(
+      onBeforeImageRequest,
+      { urls: ["http://*/*", "https://*/*"], types: ["image", "imageset", "other"] },
+      ["blocking"]
+    );
+    chrome.webRequest.onHeadersReceived.addListener(
+      onProxyHeaders,
+      { urls: ["http://*/*", "https://*/*"], types: ["image", "imageset", "other"] },
+      ["blocking"]
+    );
+    chrome.webRequest.onErrorOccurred.addListener(
+      onImageRequestError,
+      { urls: ["http://*/*", "https://*/*"], types: ["image", "imageset", "other"] }
+    );
+    networkRedirectActive = true;
+  }
+} catch (err) {
+  console.warn("Bandwidth Guardian: network redirect unavailable, using content scripts only.", err);
+}
+chrome.storage.local.set({ networkRedirect: networkRedirectActive }).catch(() => {});
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 function parseDomains(text) {

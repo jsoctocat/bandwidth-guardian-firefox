@@ -113,12 +113,19 @@
   } catch {}
 
   // Listen for config events from content.js
+  function parseDetail(d) {
+    if (typeof d === "string") { try { return JSON.parse(d); } catch { return null; } }
+    return d;
+  }
+
   window.addEventListener("__bwg_config_ready__", e => {
-    if (e.detail) applyConfig(e.detail);
+    const cfg = parseDetail(e.detail);
+    if (cfg) applyConfig(cfg);
   }, { once: true });
 
   window.addEventListener("__bwg_config_update__", e => {
-    if (e.detail) applyConfig(e.detail);
+    const cfg = parseDetail(e.detail);
+    if (cfg) applyConfig(cfg);
   });
 
   // Capture native property descriptors BEFORE patching

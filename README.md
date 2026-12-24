@@ -45,18 +45,28 @@ It works on **Chrome**, **Kiwi Browser**, **Cromite**, and any Chromium-based br
 
 ## Installation
 
+### Firefox (desktop and Android) — recommended
+
+Install from Mozilla's add-on store:
+
+**[Get Bandwidth Guardian for Firefox](https://addons.mozilla.org/en-US/firefox/addon/bandwidth-guardian/)**
+
+Click **Add to Firefox**, then confirm. On Android, open the add-on page in Firefox and tap **Add**. Requires Firefox 140 or newer on desktop, or Firefox 142 or newer on Android.
+
+### Chrome and Chromium browsers — manual install
+
 > **Note:** This extension is not on the Chrome Web Store. You install it manually by loading an unpacked extension. Chrome will show a "Developer mode extensions" banner on each browser launch — this is normal. Click **Keep** or dismiss it.
 
-### Option A — Download the release ZIP (easiest)
+#### Option A — Download the release ZIP (easiest)
 
 1. Go to the [Releases page](https://github.com/jsoctocat/bandwidth-guardian-firefox/releases)
-2. Download `bandwidth-guardian-0.9.13.zip`
+2. Download `bandwidth-guardian-0.9.13-chrome.zip`
 3. Unzip it to a **permanent folder** on your machine (do not delete it after installing)
 4. Open `chrome://extensions` in Chrome (or `kiwi://extensions` on Kiwi Browser)
 5. Enable **Developer mode** using the toggle in the top-right corner
 6. Click **Load unpacked** and select the folder you unzipped
 
-### Option B — Load from source
+#### Option B — Load from source
 
 ```bash
 git clone https://github.com/jsoctocat/bandwidth-guardian-firefox.git
@@ -106,7 +116,8 @@ The build script produces a **deterministic ZIP** — identical output on any ma
 
 ```bash
 python build.py
-# outputs: bandwidth-guardian-0.9.13.zip    (release)
+# outputs: bandwidth-guardian-0.9.13-chrome.zip  (Chrome release)
+#          bandwidth-guardian-0.9.13-firefox.zip (Firefox / AMO)
 #          bandwidth-guardian-source.zip  (full source archive)
 ```
 
@@ -180,7 +191,7 @@ Requires Firefox 140 or newer on desktop and Firefox 142 or newer on Android. Th
 
 ```bash
 bash build.sh --firefox     # or: python build.py  (builds both zips)
-# outputs: bandwidth-guardian-<version>-firefox.zip
+# outputs: bandwidth-guardian-<version>-firefox.zip (Firefox / AMO)
 ```
 
 - **Desktop, temporary:** `about:debugging` → This Firefox → Load Temporary Add-on → pick `manifest.firefox.json` (or the zip).

@@ -61,7 +61,7 @@ jobs:
         id: release_notes
         run: |
           VER="${{ steps.meta.outputs.version }}"
-          REL_ZIP="bandwidth-guardian-${VER}.zip"
+          REL_ZIP="bandwidth-guardian-${VER}-chrome.zip"
           SRC_ZIP="bandwidth-guardian-source.zip"
           
           REL_HASH=$(sha256sum "${REL_ZIP}" | cut -d ' ' -f 1)
@@ -106,7 +106,7 @@ jobs:
           draft: ${{ github.event.inputs.draft || false }}
           prerelease: ${{ github.event.inputs.prerelease || false }}
           files: |
-            bandwidth-guardian-${{ steps.meta.outputs.version }}.zip
+            bandwidth-guardian-${{ steps.meta.outputs.version }}-chrome.zip
             bandwidth-guardian-${{ steps.meta.outputs.version }}-firefox.zip
             bandwidth-guardian-source.zip
         env:

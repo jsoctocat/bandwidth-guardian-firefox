@@ -221,6 +221,11 @@ excludeBtn.addEventListener("click", async () => {
   loadSiteUI(await chrome.storage.local.get(DEFAULTS));
 });
 
+// ── Full-width layout on Android ─────────────────────────────────────────────
+chrome.runtime.getPlatformInfo?.().then((info) => {
+  if (info.os === "android") document.documentElement.classList.add("android");
+});
+
 // ── Open settings page ────────────────────────────────────────────────────────
 
 settingsBtn.addEventListener("click", async () => {

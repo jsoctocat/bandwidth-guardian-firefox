@@ -91,6 +91,10 @@
       gap: 10px;
     }
 
+    /* Android shows the popup full screen. Set by popup.js, and placed after .wrap so it wins. */
+    html.android body { width: auto; min-height: 0; max-height: none; }
+    html.android .wrap { max-width: none; }
+
     /* ── Card Container ─────────────────────────────────────────────────── */
     .card {
       background: var(--card);

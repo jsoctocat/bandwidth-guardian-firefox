@@ -41,6 +41,10 @@ EXTENSION_FILES = [
 
 SOURCE_FILES = EXTENSION_FILES + [
     "manifest.firefox.json",
+    "icons/firefox/icon-16.png",
+    "icons/firefox/icon-32.png",
+    "icons/firefox/icon-48.png",
+    "icons/firefox/icon-128.png",
     ".gitignore",
     "README.md",
     "LICENSE",
@@ -103,6 +107,14 @@ def validate_extension():
     for file in EXTENSION_FILES:
         if not os.path.exists(file):
             errors.append(f"Required file missing: {file}")
+
+    # 3a. Firefox icons referenced by manifest.firefox.json
+    for n in (16, 32, 48, 128):
+        path = f"icons/firefox/icon-{n}.png"
+        if not os.path.exists(path):
+            errors.append(f"Firefox icon missing: {path}")
+        elif get_png_dimensions(path) != (n, n):
+            errors.append(f"Invalid icon dimensions for {path}: expected {(n, n)}")
 
     # 3. Verify Icon Dimensions
     icon_dims = {
@@ -271,6 +283,7 @@ def main():
     # Build Firefox zip (same files; manifest.firefox.json is stored as manifest.json)
     firefox_zip_name = f"bandwidth-guardian-{version}-firefox.zip"
     ff_files = [f for f in EXTENSION_FILES if f not in ("manifest.json", "prehook.js")] + ["manifest.firefox.json"]
+    ff_files += ["icons/firefox/icon-16.png","icons/firefox/icon-32.png","icons/firefox/icon-48.png","icons/firefox/icon-128.png"]
     try:
         if os.path.exists(firefox_zip_name):
             os.remove(firefox_zip_name)

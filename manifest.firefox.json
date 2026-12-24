@@ -4,7 +4,7 @@
   "name": "__MSG_extensionName__",
   "short_name": "BW Guardian",
   "description": "__MSG_extensionDescription__",
-  "version": "0.9.9",
+  "version": "0.9.10",
   "browser_specific_settings": {
     "gecko": {
       "id": "bandwidth-guardian@himshim.github.io",
@@ -22,10 +22,10 @@
   "action": {
     "default_popup": "popup.html",
     "default_icon": {
-      "16": "icons/icon-16.png",
-      "32": "icons/icon-32.png",
-      "48": "icons/icon-48.png",
-      "128": "icons/icon-128.png"
+      "16": "icons/firefox/icon-16.png",
+      "32": "icons/firefox/icon-32.png",
+      "48": "icons/firefox/icon-48.png",
+      "128": "icons/firefox/icon-128.png"
     },
     "default_title": "Bandwidth Guardian"
   },
@@ -34,10 +34,10 @@
     "open_in_tab": true
   },
   "icons": {
-    "16": "icons/icon-16.png",
-    "32": "icons/icon-32.png",
-    "48": "icons/icon-48.png",
-    "128": "icons/icon-128.png"
+    "16": "icons/firefox/icon-16.png",
+    "32": "icons/firefox/icon-32.png",
+    "48": "icons/firefox/icon-48.png",
+    "128": "icons/firefox/icon-128.png"
   },
   "permissions": [
     "storage",

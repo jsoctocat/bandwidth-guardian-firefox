@@ -2,7 +2,7 @@
 
 > A Manifest V3 replacement for **Bandwidth Hero** — save mobile data by compressing images through a self-hosted proxy before they load.
 
-[![Version](https://img.shields.io/badge/version-0.9.9-0891b2?style=flat-square)](https://github.com/himshim/bandwidth-guardian/releases)
+[![Version](https://img.shields.io/badge/version-0.9.10-0891b2?style=flat-square)](https://github.com/himshim/bandwidth-guardian/releases)
 [![MV3](https://img.shields.io/badge/Manifest-V3-22c55e?style=flat-square)](https://developer.chrome.com/docs/extensions/mv3/intro/)
 [![License](https://img.shields.io/badge/license-MIT-1a3e99?style=flat-square)](LICENSE)
 
@@ -50,7 +50,7 @@ It works on **Chrome**, **Kiwi Browser**, **Cromite**, and any Chromium-based br
 ### Option A — Download the release ZIP (easiest)
 
 1. Go to the [Releases page](https://github.com/himshim/bandwidth-guardian/releases)
-2. Download `bandwidth-guardian-0.9.9.zip`
+2. Download `bandwidth-guardian-0.9.10.zip`
 3. Unzip it to a **permanent folder** on your machine (do not delete it after installing)
 4. Open `chrome://extensions` in Chrome (or `kiwi://extensions` on Kiwi Browser)
 5. Enable **Developer mode** using the toggle in the top-right corner
@@ -106,7 +106,7 @@ The build script produces a **deterministic ZIP** — identical output on any ma
 
 ```bash
 python build.py
-# outputs: bandwidth-guardian-0.9.9.zip    (release)
+# outputs: bandwidth-guardian-0.9.10.zip    (release)
 #          bandwidth-guardian-source.zip  (full source archive)
 ```
 
@@ -123,7 +123,7 @@ node test-proxy-provider.js   # proxy URL / compression logic
 
 Releases can be generated and published automatically using GitHub Actions:
 - **Manual Trigger**: Navigate to **Actions** → **Publish Release** → click **Run workflow**. It runs the tests, executes `build.py`, generates SHA-256 hashes, and publishes the tagged GitHub release with the attached release and source archives.
-- **Tag Trigger**: Pushing any tag matching `v*` (e.g. `git tag v0.9.9 && git push origin v0.9.9`) automatically triggers a verified release build.
+- **Tag Trigger**: Pushing any tag matching `v*` (e.g. `git tag v0.9.10 && git push origin v0.9.10`) automatically triggers a verified release build.
 
 ---
 

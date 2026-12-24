@@ -223,9 +223,15 @@ excludeBtn.addEventListener("click", async () => {
 
 // ── Open settings page ────────────────────────────────────────────────────────
 
-settingsBtn.addEventListener("click", () => {
-  chrome.tabs.create({ url: chrome.runtime.getURL("options.html") })
-    .catch(() => chrome.runtime.openOptionsPage?.());
+settingsBtn.addEventListener("click", async () => {
+  settingsBtn.disabled = true;               // ignore repeat taps
+  try {
+    await chrome.tabs.create({ url: chrome.runtime.getURL("options.html") })
+      .catch(() => chrome.runtime.openOptionsPage());
+    window.close();                          // Android keeps the popup on top otherwise
+  } catch {
+    settingsBtn.disabled = false;
+  }
 });
 
 // ── Sync with changes made on settings page or background ────────────────────

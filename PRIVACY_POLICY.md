@@ -14,7 +14,7 @@ All data and settings are stored locally on your device:
 When enabled, Bandwidth Guardian redirects image URLs to a user-configured proxy server:
 - By default, no proxy server is configured. You must specify your own proxy server URL.
 - The proxy server will receive image URLs to fetch and compress them.
-- We recommend using a self-hosted instance of [bandwidth-hero-proxy2](https://github.com/himshim/bandwidth-hero-proxy2) so you maintain complete control over the server that processes your image requests.
+- We recommend using a self-hosted instance of [bandwidth-hero-proxy2](https://github.com/jsoctocat/bandwidth-guardian-firefox-proxy2) so you maintain complete control over the server that processes your image requests.
 
 ## 4. Permissions Usage Justification
 To perform its function, the extension requires the following permissions:

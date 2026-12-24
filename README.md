@@ -2,7 +2,7 @@
 
 > A Manifest V3 replacement for **Bandwidth Hero** — save mobile data by compressing images through a self-hosted proxy before they load.
 
-[![Version](https://img.shields.io/badge/version-0.9.10-0891b2?style=flat-square)](https://github.com/himshim/bandwidth-guardian/releases)
+[![Version](https://img.shields.io/badge/version-0.9.13-0891b2?style=flat-square)](https://github.com/jsoctocat/bandwidth-guardian-firefox/releases)
 [![MV3](https://img.shields.io/badge/Manifest-V3-22c55e?style=flat-square)](https://developer.chrome.com/docs/extensions/mv3/intro/)
 [![License](https://img.shields.io/badge/license-MIT-1a3e99?style=flat-square)](LICENSE)
 
@@ -14,7 +14,7 @@ Bandwidth Guardian is a modern Manifest V3 browser extension inspired by the ori
 
 This extension does nothing on its own. It requires a **self-hosted compression proxy** to route images through.
 
-The easiest option is **[bandwidth-hero-proxy2](https://github.com/himshim/bandwidth-hero-proxy2)** — deploy it free in one click on Netlify. Once deployed, paste the URL into the extension's settings and you're done.
+The easiest option is **[bandwidth-hero-proxy2](https://github.com/jsoctocat/bandwidth-guardian-firefox-proxy2)** — deploy it free in one click on Netlify. Once deployed, paste the URL into the extension's settings and you're done.
 
 If you don't want to run your own proxy, this extension is not for you.
 
@@ -49,8 +49,8 @@ It works on **Chrome**, **Kiwi Browser**, **Cromite**, and any Chromium-based br
 
 ### Option A — Download the release ZIP (easiest)
 
-1. Go to the [Releases page](https://github.com/himshim/bandwidth-guardian/releases)
-2. Download `bandwidth-guardian-0.9.10.zip`
+1. Go to the [Releases page](https://github.com/jsoctocat/bandwidth-guardian-firefox/releases)
+2. Download `bandwidth-guardian-0.9.13.zip`
 3. Unzip it to a **permanent folder** on your machine (do not delete it after installing)
 4. Open `chrome://extensions` in Chrome (or `kiwi://extensions` on Kiwi Browser)
 5. Enable **Developer mode** using the toggle in the top-right corner
@@ -59,7 +59,7 @@ It works on **Chrome**, **Kiwi Browser**, **Cromite**, and any Chromium-based br
 ### Option B — Load from source
 
 ```bash
-git clone https://github.com/himshim/bandwidth-guardian.git
+git clone https://github.com/jsoctocat/bandwidth-guardian-firefox.git
 ```
 
 Then follow steps 4–6 above, selecting the cloned folder instead.
@@ -77,9 +77,9 @@ Then follow steps 4–6 above, selecting the cloned folder instead.
 
 ### Recommended proxy
 
-**[bandwidth-hero-proxy2](https://github.com/himshim/bandwidth-hero-proxy2)** — a serverless function compatible with Netlify, Vercel, and similar platforms.
+**[bandwidth-hero-proxy2](https://github.com/jsoctocat/bandwidth-guardian-firefox-proxy2)** — a serverless function compatible with Netlify, Vercel, and similar platforms.
 
-[![Deploy to Netlify](https://www.netlify.com/img/deploy/button.svg)](https://app.netlify.com/start/deploy?repository=https://github.com/himshim/bandwidth-hero-proxy2)
+[![Deploy to Netlify](https://www.netlify.com/img/deploy/button.svg)](https://app.netlify.com/start/deploy?repository=https://github.com/jsoctocat/bandwidth-guardian-firefox-proxy2)
 
 ### Compatibility
 
@@ -106,7 +106,7 @@ The build script produces a **deterministic ZIP** — identical output on any ma
 
 ```bash
 python build.py
-# outputs: bandwidth-guardian-0.9.10.zip    (release)
+# outputs: bandwidth-guardian-0.9.13.zip    (release)
 #          bandwidth-guardian-source.zip  (full source archive)
 ```
 
@@ -123,7 +123,7 @@ node test-proxy-provider.js   # proxy URL / compression logic
 
 Releases can be generated and published automatically using GitHub Actions:
 - **Manual Trigger**: Navigate to **Actions** → **Publish Release** → click **Run workflow**. It runs the tests, executes `build.py`, generates SHA-256 hashes, and publishes the tagged GitHub release with the attached release and source archives.
-- **Tag Trigger**: Pushing any tag matching `v*` (e.g. `git tag v0.9.10 && git push origin v0.9.10`) automatically triggers a verified release build.
+- **Tag Trigger**: Pushing any tag matching `v*` (e.g. `git tag v0.9.13 && git push origin v0.9.13`) automatically triggers a verified release build.
 
 ---
 
@@ -145,8 +145,8 @@ Image interception uses two content scripts:
 Pull requests are welcome. Open an issue first for anything beyond a small bug fix.
 
 ```bash
-git clone https://github.com/himshim/bandwidth-guardian.git
-cd bandwidth-guardian
+git clone https://github.com/jsoctocat/bandwidth-guardian-firefox.git
+cd bandwidth-guardian-firefox
 
 # Run tests
 node test-health-check.js
@@ -161,9 +161,11 @@ node test-proxy-provider.js
 
 Bandwidth Guardian is inspired by **[Bandwidth Hero](https://github.com/ayastreb/bandwidth-hero)** (created by **Anatoliy Yastreb**, MIT License) and ports its image-compression workflow to Manifest V3 to keep the project spirit alive after Chrome deprecated MV2 extensions.
 
+This repository is a fork of [himshim/bandwidth-guardian](https://github.com/himshim/bandwidth-guardian).
+
 ### Why Bandwidth Guardian?
 * **Keeping the Spirit Alive in MV3**: The original Bandwidth Hero extension was built on Manifest V2, which Google Chrome has officially deprecated and disabled. Bandwidth Guardian ports the functionality so users can continue saving data on modern browsers.
-* **Full Wire-Protocol Compatibility**: Built from the ground up for Manifest V3 while preserving complete wire-protocol compatibility with Bandwidth Hero proxy servers — such as the updated serverless port **[bandwidth-hero-proxy2](https://github.com/himshim/bandwidth-hero-proxy2)**.
+* **Full Wire-Protocol Compatibility**: Built from the ground up for Manifest V3 while preserving complete wire-protocol compatibility with Bandwidth Hero proxy servers — such as the updated serverless port **[bandwidth-hero-proxy2](https://github.com/jsoctocat/bandwidth-guardian-firefox-proxy2)**.
 * **Performance & Modern UX**: Built with non-blocking async health checks, debounced URL validation, automated CSP stripping via Declarative Net Request, and low-latency local storage state mirroring.
 
 ---

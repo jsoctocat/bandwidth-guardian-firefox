@@ -295,6 +295,13 @@ const TRACKING_PATTERNS = [
   /ad\.doubleclick\.net/i
 ];
 
+// Images a page reads as WebGL textures with CORS. A redirect turns their Origin
+// into "null" and the viewer rejects them (Google Street View: "not available").
+const CORS_TILE_PATTERNS = [
+  /^https:\/\/streetviewpixels-pa\.(clients\d\.)?googleapis\.com\//i,
+  /^https:\/\/streetviewpixels-pa\.clients\d\.google\.com\//i
+];
+
 let networkRedirectActive = false;
 let cachedOpts = null;
 const optsReady = chrome.storage.local.get(DEFAULTS)
@@ -375,6 +382,7 @@ function shouldRedirectImage(details, opts) {
   if (path.endsWith(".ico") || path.endsWith(".svg")) return false;
   if (details.url.toLowerCase().includes("favicon")) return false;
   if (TRACKING_PATTERNS.some(p => p.test(details.url))) return false;
+  if (CORS_TILE_PATTERNS.some(p => p.test(details.url))) return false;
   return true;
 }
 

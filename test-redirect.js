@@ -135,5 +135,17 @@ vm.runInContext(fs.readFileSync("service-worker.js", "utf8") + "\n;this.__t={byp
   }
   eq(hr.fn(mk({ url: "https://a.com/x.jpg?url=https%3A%2F%2Fb.com", statusCode: 500 })), {}, "non-proxy 500 left alone");
 
+  // 9. Street View tiles are never redirected
+  store.excludeDomains = "";
+  listeners["storage.onChanged"].fn({ excludeDomains: { newValue: "" } }, "local");
+  await new Promise(r => setTimeout(r, 10));
+  assert((await bq.fn(mk({ requestId: "sv-control", url: "https://www.google.com/a.jpg" }))).redirectUrl, "google.com no longer excluded");
+  for (const u of [
+    "https://streetviewpixels-pa.clients6.google.com/v1/tile?panoid=a&x=0&y=0",
+    "https://streetviewpixels-pa.googleapis.com/v1/tile?panoid=a&x=0&y=0",
+  ]) {
+    eq(await bq.fn(mk({ requestId: "sv" + u, url: u })), {}, "street view tile " + u);
+  }
+
   console.log("test-redirect: all assertions passed");
 })().catch(e => { console.error(e); process.exit(1); });

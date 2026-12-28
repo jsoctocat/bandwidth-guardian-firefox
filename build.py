@@ -241,7 +241,7 @@ def main():
         manifest = json.load(f)
     version = manifest["version"]
 
-    release_zip_name = f"bandwidth-guardian-{version}.zip"
+    release_zip_name = f"bandwidth-guardian-{version}-chrome.zip"
     source_zip_name = f"bandwidth-guardian-source.zip"
 
     # Phase 2: Package & Deterministic Verification
